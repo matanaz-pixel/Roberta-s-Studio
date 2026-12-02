@@ -1,6 +1,6 @@
 /* Roberta's Studio — כל טפסי העבודה של רוברטה וינצ'י בעיצוב מותג B (שחור / לבן / אפור)
  * הקובץ נקרא בדפדפן בלבד, שום דבר לא עולה לשרת.
- * מודולים: עמדות הכנה (רשימות + מנות, כל העמדות, ימים), הזמנות ספקים, טופס סגירה (קבוע), טופס כללי.
+ * מודולים: עמדות הכנה (רשימות + מנות, כל העמדות, ימים), הזמנות ספקים, טופס סגירה (קבוע), ספר מתכונים (מהגיליון החי), טופס כללי.
  * python/build_pdf.py מריץ את אותו קובץ ב-Chrome, כך שיש מקור אחד לכל החוקים.
  */
 (function () {
@@ -292,6 +292,168 @@
       + `<div class="ccol l">${free}</div></div></div></div>`;
   }
 
+  // ================= ספר מתכונים (מהגיליון החי) =================
+  // המתכונים לא נשמרים בריפו: נקראים בדפדפן מה-Web App של הגיליון (אותו אחד שספר המתכונים האונליין משתמש בו),
+  // או מקובץ CSV של הטאב recipes. הם לא עולים לשום שרת.
+  const RECIPES_URL = 'https://script.google.com/macros/s/AKfycbyT2q5HDJJ77nzPrpd-FayB1Mq5piCG6kLpP9Kx1zq-h4dbEYZPtgNK5JYG4WXv9xSj/exec';
+  const CAT_ORDER = ['פס קר', 'פס חם', 'טאבון', "צ'קר", 'קונדיטוריה'];
+  const RCOLS = { cat: 'קטגוריה', title: 'שם', ingredients: 'מצרכים', steps: 'הוראות הכנה', note: 'הערות', allergens: 'אלרגנים', variants: 'גרסאות' };
+
+  function parseCSV(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    text = text.replace(/^﻿/, '');
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); cell = '';
+        if (row.some(x => x.trim() !== '')) rows.push(row);
+        row = [];
+      } else cell += c;
+    }
+    row.push(cell);
+    if (row.some(x => x.trim() !== '')) rows.push(row);
+    return rows;
+  }
+  const textLines = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
+  // עמודת "גרסאות": בלוקים מופרדים בשורה של ---, בכל בלוק שורה ראשונה = שם הגרסה והשאר = המצרכים
+  function parseVariants(text) {
+    const out = [];
+    for (const block of (text || '').split(/^[ \t]*-{3,}[ \t]*\r?$/m)) {
+      const ls = textLines(block);
+      if (ls.length >= 2) out.push({ label: ls[0], ingredients: ls.slice(1) });
+    }
+    return out.length >= 2 ? out : null;
+  }
+  function parseRecipes(text) {
+    const rows = parseCSV(text);
+    if (!rows.length) return null;
+    const header = rows[0].map(h => h.trim());
+    const idx = {}; for (const [k, n] of Object.entries(RCOLS)) idx[k] = header.indexOf(n);
+    if (['cat', 'title', 'ingredients', 'steps'].some(k => idx[k] < 0)) return null;
+    const get = (r, k) => idx[k] < 0 ? '' : (r[idx[k]] || '').trim();
+    const list = rows.slice(1).map((r, i) => {
+      const al = get(r, 'allergens');
+      return {
+        cat: get(r, 'cat'), title: get(r, 'title'), ingredients: textLines(get(r, 'ingredients')), steps: textLines(get(r, 'steps')),
+        note: get(r, 'note'), variants: parseVariants(get(r, 'variants')), order: i,
+        allergens: !al ? null : /^(ללא|אין|none|-)$/i.test(al) ? [] : al.split(/[,\n;،]+/).map(x => x.trim()).filter(Boolean)
+      };
+    }).filter(r => r.title);
+    return list.length ? list : null;
+  }
+  // התשובה של ה-Web App היא JSON עם csv (ואולי extra: טאב recipes-extra). קובץ CSV רגיל נקרא ישירות.
+  function recipesFromSource(text) {
+    let o = null; try { o = JSON.parse(text); } catch (e) { /* CSV */ }
+    if (o && typeof o === 'object') {
+      if (o.status !== 'ok') return null;
+      const main = parseRecipes(o.csv || '') || [];
+      const extra = o.extra ? parseRecipes(o.extra) || [] : [];
+      const have = new Set(main.map(r => r.cat + '|' + r.title));
+      extra.forEach((r, i) => { if (!have.has(r.cat + '|' + r.title)) { r.order = main.length + i; main.push(r); } });
+      return main.length ? main : null;
+    }
+    return parseRecipes(text);
+  }
+
+  // שורת מצרך: כמות | יחידה | מוצר. שורת "תפוקה:" / "מנות:" היא שורת סיכום, ושורה שמסתיימת ב-: היא כותרת משנה
+  const R_UNITS = ['ק"ג', 'ק״ג', 'קג', 'גרם', 'מ"ל', 'מ״ל', 'ליטרים', 'ליטר', "ל'", 'כפות', 'כפית', 'כפיות', 'כף', 'כוסות', 'כוס', 'יחידות', 'יחידה', "יח'",
+    'חבילות', 'חבילה', 'פחים', 'פח', 'קופסאות', 'קופסה', 'צרורות', 'צרור', 'שיניים', 'שן', 'פרוסות', 'פרוסה', 'חופן', 'קורט', 'ענפים', 'ענף',
+    'שקיות', 'שקית', 'בקבוקים', 'בקבוק', 'מנות', 'מנה', 'פחיות', 'פחית', 'גביעים', 'גביע'].sort((a, b) => b.length - a.length);
+  const R_UNIT_RE = new RegExp('^(' + R_UNITS.map(u => u.replace(/[.*+?^${}()|[\]\\"]/g, '\\$&')).join('|') + ')(?=\\s|$|[,;(])\\s*(.*)$');
+  const R_NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?`;
+  const R_LEAD = new RegExp(String.raw`^((?:כ-?|~|עד)\s*)?((?:${R_NUM})(?:\s*-\s*(?:${R_NUM}))?\s*[½¼¾⅓⅔⅛]?|חצי|רבע|שליש|[½¼¾⅓⅔⅛])(?=\s|$|[א-ת])\s*(.*)$`);
+  function parseIng(line) {
+    const t = norm(line);
+    const m0 = /^(תפוקה|מנות)\s*:\s*(.*)$/.exec(t);
+    if (m0) return { k: 'meta', key: m0[1], val: m0[2], text: t };
+    if (/:$/.test(t) && !/\d/.test(t)) return { k: 'sub', text: t.replace(/:$/, '') };
+    const m = R_LEAD.exec(t);
+    if (!m) return { k: 'ing', qty: '', unit: '', prod: t };
+    const um = R_UNIT_RE.exec(m[3]);
+    return { k: 'ing', qty: (m[1] ? (/^כ/.test(m[1]) ? 'כ-' : /^~/.test(m[1]) ? '~' : 'עד ') : '') + m[2].replace(/\s+/g, ' ').trim(), unit: um ? um[1] : '', prod: um ? um[2] : m[3] };
+  }
+  const prodKey = s => s.replace(/[\s"'״׳]/g, '');
+
+  // כמה גדלי מנה: עמודה לכל גדלי המנה, והשורות מיושרות לפי שם המוצר (מוצר שחסר בגודל מסוים מקבל תא ריק)
+  function alignVariants(vs) {
+    const rows = []; const find = new Map();
+    vs.forEach((v, vi) => {
+      const seen = {}; let prev = -1;
+      v.items.forEach(it => {
+        const base = it.k === 'ing' ? 'i' + prodKey(it.prod) : it.k === 'meta' ? 'm' + it.key : 's' + it.text;
+        seen[base] = (seen[base] || 0) + 1; const key = base + '#' + seen[base];
+        let row = find.get(key);
+        if (!row) {
+          row = { key, it, cells: vs.map(() => '') };
+          rows.splice(prev + 1, 0, row); find.set(key, row);
+        }
+        row.cells[vi] = it.k === 'ing' ? [it.qty, it.unit].filter(Boolean).join(' ') : it.k === 'meta' ? it.val : '';
+        prev = rows.indexOf(row);
+      });
+    });
+    const metaRows = rows.filter(r => r.it.k === 'meta');
+    return metaRows.concat(rows.filter(r => r.it.k !== 'meta'));
+  }
+
+  function ingredientsHtml(r) {
+    if (r.variants) {
+      const vs = r.variants.map(v => ({ label: v.label, items: v.ingredients.map(parseIng) }));
+      const rows = alignVariants(vs), n = vs.length;
+      let h = `<div class="it v" style="--n:${n}"><div class="c hh"></div>` + vs.map(v => `<div class="c hh"><span>${esc(v.label)}</span></div>`).join('');
+      for (const row of rows) {
+        if (row.it.k === 'sub') { h += `<div class="c sh">${esc(row.it.text)}</div>`; continue; }
+        const mt = row.it.k === 'meta';
+        h += `<div class="c p${mt ? ' mt' : ''}">${esc(mt ? row.it.key : row.it.prod)}</div>` + row.cells.map(c => `<div class="c iq${mt ? ' mt' : ''}">${esc(c)}</div>`).join('');
+      }
+      return { html: h + '</div>', n };
+    }
+    const items = r.ingredients.map(parseIng);
+    const metas = items.filter(i => i.k === 'meta').map(i => `<div class="mt1"><b>${esc(i.key)}</b> ${esc(i.val)}</div>`).join('');
+    let h = '<div class="it s">';
+    for (const it of items) {
+      if (it.k === 'meta') continue;
+      if (it.k === 'sub') { h += `<div class="c sh">${esc(it.text)}</div>`; continue; }
+      h += `<div class="c iq">${esc(it.qty)}</div><div class="c u">${esc(it.unit)}</div><div class="c p">${esc(it.prod)}</div>`;
+    }
+    return { html: metas + h + '</div>', n: 1 };
+  }
+  function recipeCard(r) {
+    const ing = ingredientsHtml(r);
+    const iw = r.variants ? Math.min(62, 36 + 8 * r.variants.length) : 40;
+    const steps = r.steps.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('');
+    const note = r.note ? `<div class="rn"><b>הערות</b>${esc(r.note).replace(/\n/g, '<br>')}</div>` : '';
+    const al = r.allergens && r.allergens.length ? `<div class="ra">אלרגנים: ${esc(r.allergens.join(', '))}</div>` : '';
+    return `<section class="rc"><div class="rh"><span>${esc(r.title)}</span><small>${esc(r.cat)}</small></div>`
+      + `<div class="rb" style="--iw:${iw}%"><div class="ri">${ing.html}</div><div class="rs"><ol>${steps}</ol>${note}</div></div>${al}</section>`;
+  }
+  const catRank = c => { const i = CAT_ORDER.indexOf(c); return i < 0 ? CAT_ORDER.length : i; };
+
+  // כל מתכון הוא כרטיס אחד שלא נחתך בין עמודים. כרטיסים נארזים לעמודים לפי הגובה, ובכל קטגוריה מתחילים עמוד חדש
+  async function recipePages(list) {
+    const meas = document.createElement('div');
+    meas.className = 'rp'; meas.style.cssText = 'position:absolute;left:-99999px;top:0;width:200mm;visibility:hidden';
+    meas.innerHTML = `<div class="mh">${head('ספר מתכונים')}</div>` + list.map(r => `<div class="mc">${recipeCard(r)}</div>`).join('');
+    document.body.appendChild(meas);
+    await document.fonts.ready;
+    await Promise.all([...meas.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(x => { im.onload = im.onerror = x; })));
+    const mm = 96 / 25.4;
+    const hh = meas.querySelector('.mh').getBoundingClientRect().height;
+    const hs = [...meas.querySelectorAll('.mc')].map(e => e.getBoundingClientRect().height);
+    meas.remove();
+    const cap = 287 * mm - hh - 2.5 * mm, gap = 3.5 * mm;
+    const pages = []; let cur = null;
+    list.forEach((r, i) => {
+      const h = hs[i];
+      if (!cur || cur.cat !== r.cat || cur.used + gap + h > cap) { cur = { cat: r.cat, used: 0, cards: [] }; pages.push(cur); }
+      cur.used += (cur.cards.length ? gap : 0) + h; cur.cards.push(recipeCard(r));
+    });
+    return pages.map(p => `<div class="page rp"><div class="fit">${head('ספר מתכונים · ' + (p.cat || 'כללי'))}<div class="rcol">${p.cards.join('')}</div></div></div>`);
+  }
+
   // ================= סיווג גיליון =================
   function classify(sh) {
     const cells = cellsFrom(sh);
@@ -318,14 +480,16 @@
       const f = p.querySelector('.fit'); const cs = getComputedStyle(p);
       const aw = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const ah = p.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      const boxes = [...f.querySelectorAll('.card,.it2,.dc,.oc,.or')];
+      const boxes = [...f.querySelectorAll('.card,.it2,.dc,.oc,.or,.rc,.ri,.rs')];
+      const isRp = p.classList.contains('rp');            // ספר מתכונים: לא מגדילים מעבר לגודל המקורי
       const fits = s => {
         f.style.width = (aw / s) + 'px'; f.style.transform = 'scale(' + s + ')';
         if (f.scrollHeight * s > ah) return false;
         return !boxes.some(e => e.scrollWidth > e.clientWidth + 1);   // לא לחתוך מילים בכרטיסים צרים
       };
-      let lo = 0.6, hi = 1.8;
-      for (let k = 0; k < 18; k++) { const s = (lo + hi) / 2; if (fits(s)) lo = s; else hi = s; }
+      let lo = 0.6, hi = isRp ? 1 : 1.8;
+      if (isRp && fits(1)) lo = 1;
+      else for (let k = 0; k < 18; k++) { const s = (lo + hi) / 2; if (fits(s)) lo = s; else hi = s; }
       if (lo === 0.6 && !fits(0.6)) { lo = 0.3; hi = 0.6; for (let k = 0; k < 18; k++) { const s = (lo + hi) / 2; if (fits(s)) lo = s; else hi = s; } }
       fits(lo);
       p.dataset.scale = lo.toFixed(3);
@@ -333,7 +497,7 @@
   }
 
   // ================= ממשק =================
-  let WB = null, SHEETS = [], MODE = 'none';
+  let WB = null, SHEETS = [], MODE = 'none', RECIPES = [];
   const $ = id => document.getElementById(id);
   const Q = new URLSearchParams(location.search);
   function setMsg(t) { $('msg').textContent = t; }
@@ -353,6 +517,14 @@
 
   async function render() {
     if (MODE === 'closing') return finish([closingPage()]);
+    if (MODE === 'recipes') {
+      const on = [...document.querySelectorAll('#sheets .chip')].filter(ch => ch.querySelector('.inc').checked).map(ch => ch.dataset.cat);
+      const list = RECIPES.filter(r => on.includes(r.cat)).sort((a, b) => catRank(a.cat) - catRank(b.cat) || (a.cat < b.cat ? -1 : a.cat > b.cat ? 1 : 0) || a.order - b.order);
+      const pages = list.length ? await recipePages(list) : [];
+      await finish(pages);
+      if (pages.length) setMsg(`${list.length} מתכונים ב-${pages.length} עמודים` + ([...document.querySelectorAll('#pages .page')].some(p => +p.dataset.scale < 0.85) ? ' · שים לב: יש מתכון ארוך שהוקטן כדי להיכנס לעמוד' : ''));
+      return;
+    }
     const html = [];
     const sub = $('subtitle').value.trim();
     document.querySelectorAll('#sheets .chip').forEach(ch => {
@@ -413,6 +585,35 @@
     await render();
   }
 
+  // מתכונים: מקבל את הטקסט (תשובת ה-Web App או CSV) ובונה צ'יפ לכל קטגוריה
+  async function loadRecipes(text, label) {
+    const list = recipesFromSource(text);
+    if (!list) { setMsg('לא נמצאו מתכונים. הקובץ צריך את העמודות: קטגוריה, שם, מצרכים, הוראות הכנה'); document.title = 'error'; return; }
+    RECIPES = list; MODE = 'recipes';
+    const cats = [...new Set(list.map(r => r.cat))].sort((a, b) => catRank(a) - catRank(b) || (a < b ? -1 : 1));
+    const pCats = listParam('cats');
+    const box = $('sheets'); box.innerHTML = '';
+    cats.forEach(c => {
+      const on = pCats ? pCats.includes(c) : true;
+      box.insertAdjacentHTML('beforeend', `<span class="chip" data-cat="${esc(c)}"><label><input class="inc" type="checkbox"${on ? ' checked' : ''}> ${esc(c || 'ללא קטגוריה')}</label><em>${list.filter(r => r.cat === c).length} מתכונים</em></span>`);
+    });
+    $('subwrap').style.display = 'none';
+    box.querySelectorAll('input').forEach(i => i.addEventListener('change', render));
+    setMsg(label || '');
+    await render();
+  }
+  async function fetchRecipes() {
+    setMsg('טוען את המתכונים מהגיליון...');
+    let text = '';
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+      const r = await fetch(RECIPES_URL + '?a=recipes', { cache: 'no-store', signal: ctl.signal });
+      clearTimeout(t); text = await r.text();
+    } catch (e) { console.warn(e); }
+    if (!text) { setMsg('לא הצלחתי להתחבר לגיליון. אפשר להוריד את הטאב recipes כקובץ CSV ולבחור אותו ב"בחר קובץ".'); document.title = 'error'; return; }
+    await loadRecipes(text, 'נטען מהגיליון');
+  }
+
   async function showClosing() {
     MODE = 'closing';
     $('sheets').innerHTML = ''; $('subwrap').style.display = 'none';
@@ -423,16 +624,22 @@
     $('file').addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       setMsg('קורא את הקובץ...');
-      try { await loadBuffer(await f.arrayBuffer(), f.name); }
+      try { if (/\.csv$/i.test(f.name)) await loadRecipes(await f.text(), `נטען: ${f.name}`); else await loadBuffer(await f.arrayBuffer(), f.name); }
       catch (err) { console.error(err); setMsg('לא הצלחתי לקרוא את הקובץ. ודא שזה קובץ xlsx.'); }
       e.target.value = '';
     });
     $('closing').addEventListener('click', showClosing);
+    $('recipes').addEventListener('click', fetchRecipes);
     $('subtitle').addEventListener('input', () => { clearTimeout(window.__st); window.__st = setTimeout(render, 300); });
     $('print').addEventListener('click', () => window.print());
     // שורת פקודה / בדיקות: index.html?src=file.xlsx&sheets=all|שם&boxes=שם|שם&sub=טקסט  או  index.html?form=closing
     if (Q.get('form') === 'closing') { showClosing(); return; }
     const src = Q.get('src');
+    if (Q.get('form') === 'recipes') {                                   // index.html?form=recipes (חי)  או  ?form=recipes&src=recipes.csv
+      if (src) fetch(src).then(r => r.text()).then(t => loadRecipes(t, src)).catch(e => { console.error(e); setMsg('טעינה נכשלה'); document.title = 'error'; });
+      else fetchRecipes();
+      return;
+    }
     if (src) fetch(src).then(r => r.arrayBuffer()).then(b => loadBuffer(b, src)).catch(e => { console.error(e); setMsg('טעינה נכשלה'); document.title = 'error'; });
   });
   window.RobertaStudio = { loadBuffer, render, parseOrders: ws => parseOrders(makeSheet(ws)) };

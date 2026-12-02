@@ -9,6 +9,9 @@ so the web tool and the command line always give the same result.
   python3 python/build_pdf.py INPUT.xlsx OUT.pdf --boxes none
   python3 python/build_pdf.py INPUT.xlsx OUT.pdf --sub "עמדות הכנה"
   python3 python/build_pdf.py --closing OUT.pdf                      # fixed kitchen-closing form
+  python3 python/build_pdf.py --recipes OUT.pdf                      # recipe book, read live from the sheet's web app
+  python3 python/build_pdf.py --recipes OUT.pdf --csv recipes.csv    # ... or from a CSV export of the recipes tab
+  python3 python/build_pdf.py --recipes OUT.pdf --cats "פס קר|טאבון"  # only these categories
 Needs google-chrome or chromium. No python packages.
 """
 import argparse, os, shutil, subprocess, sys, urllib.parse
@@ -36,6 +39,9 @@ def main():
     ap.add_argument('input', nargs='?')
     ap.add_argument('output', nargs='?')
     ap.add_argument('--closing', metavar='OUT_PDF')
+    ap.add_argument('--recipes', metavar='OUT_PDF')
+    ap.add_argument('--csv')
+    ap.add_argument('--cats')
     ap.add_argument('--sheets')
     ap.add_argument('--boxes')
     ap.add_argument('--sub')
@@ -44,6 +50,27 @@ def main():
     if a.closing:
         run(index + '?form=closing', os.path.abspath(a.closing))
         print('wrote', a.closing)
+        return
+    if a.recipes:
+        q = {'form': 'recipes'}
+        tmp = None
+        if a.csv:
+            tmp = os.path.join(ROOT, '.input.csv')
+            shutil.copyfile(a.csv, tmp)
+            q['src'] = '.input.csv'
+        if a.cats:
+            q['cats'] = a.cats
+        url = index + '?' + urllib.parse.urlencode(q)
+        try:
+            dom = run(url, dump=True)
+            msg = dom.split('id="msg">', 1)[1].split('<', 1)[0] if 'id="msg">' in dom else ''
+            if 'לא הצלחתי' in msg or 'לא נמצאו' in msg or 'נכשלה' in msg:
+                sys.exit('failed: ' + msg)
+            run(url, os.path.abspath(a.recipes))
+            print('wrote', a.recipes, '|', msg)
+        finally:
+            if tmp and os.path.exists(tmp):
+                os.remove(tmp)
         return
     if not (a.input and a.output):
         ap.error('INPUT.xlsx OUT.pdf required')

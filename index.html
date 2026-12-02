@@ -12,8 +12,9 @@
 <body>
 <div id="bar">
   <b>Roberta's Studio</b>
-  <label class="btn">בחר קובץ אקסל<input id="file" type="file" accept=".xlsx" hidden></label>
+  <label class="btn">בחר קובץ אקסל<input id="file" type="file" accept=".xlsx,.csv" hidden></label>
   <button id="closing">טופס סגירה</button>
+  <button id="recipes">ספר מתכונים</button>
   <button id="print" disabled>הדפס / שמור כ-PDF</button>
   <label id="subwrap" style="display:none">כותרת משנה <input id="subtitle" type="text" placeholder="למשל: עמדות הכנה"></label>
   <div id="sheets"></div>
@@ -22,7 +23,8 @@
 <div id="empty">
   <b>כל טפסי המטבח בעיצוב המותג</b><br><br>
   עמדות הכנה, הזמנות ספקים וכל רשימה אחרת: מעלים את קובץ האקסל.<br>
-  טופס סגירה: לוחצים על "טופס סגירה".<br><br>
+  טופס סגירה: לוחצים על "טופס סגירה".<br>
+  ספר מתכונים: לוחצים על "ספר מתכונים" והוא נקרא ישירות מהגיליון (או בוחרים קובץ CSV של הטאב recipes).<br><br>
   ליד כל גיליון אפשר לבחור אם להדפיס אותו, ובגיליונות רשימה גם אם להוסיף משבצות כתיבה.<br><br>
   בחלון ההדפסה: יעד "שמור כ-PDF", גודל A4, שוליים "ללא", ולסמן "גרפיקות רקע".
 </div>

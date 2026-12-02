@@ -2,3 +2,5 @@
 *.pdf
 .build.html
 .input.xlsx
+*.csv
+.input.csv
