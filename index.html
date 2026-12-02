@@ -4,25 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roberta's Studio</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script src="vendor/jszip.min.js"></script>
 <script src="vendor/exceljs.min.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
+<script src="studio.js?v=4"></script>
 </head>
 <body>
 <div id="bar">
   <b>Roberta's Studio</b>
-  <label class="btn">בחר קובץ אקסל<input id="file" type="file" accept=".xlsx,.csv" hidden></label>
+  <label class="btn">בחר קובץ אקסל<input id="file" type="file" accept=".xlsx,.csv,.docx,.json" hidden></label>
   <button id="closing">טופס סגירה</button>
   <button id="recipes">ספר מתכונים</button>
+  <button id="studio">סטודיו חופשי</button>
+  <button id="toStudio" style="display:none" title="פותח את הגיליונות שנבחרו בעורך: אפשר לגרור, לערוך ולהוסיף">ערוך בסטודיו</button>
   <button id="print" disabled>הדפס / שמור כ-PDF</button>
   <label id="subwrap" style="display:none">כותרת משנה <input id="subtitle" type="text" placeholder="למשל: עמדות הכנה"></label>
   <div id="sheets"></div>
   <span id="msg"></span>
+  <div id="sbar" style="display:none">
+    <span class="grp"><button id="s-new">מסמך חדש</button><button id="s-last">פתח אחרון</button><button id="s-undo">בטל</button><button id="s-addpage">+ עמוד</button></span>
+    <span class="grp">סידור אוטומטי בעמודות: <button id="s-flow1">1</button><button id="s-flow2">2</button><button id="s-flow3">3</button></span>
+    <span class="grp"><button id="s-save">שמור עיצוב</button><button id="s-copy">העתק לשיחה עם Claude</button></span>
+    <span class="grp">בלוק נבחר: <button data-blk="up" disabled>▲</button><button data-blk="down" disabled>▼</button><button data-blk="left" disabled>◀</button><button data-blk="right" disabled>▶</button><button data-blk="pprev" disabled>לעמוד הקודם</button><button data-blk="pnext" disabled>לעמוד הבא</button><button data-blk="dup" disabled>שכפל</button><button data-blk="del" disabled>מחק</button></span>
+    <span class="grp" id="stog"></span>
+  </div>
 </div>
 <div id="empty">
   <b>כל טפסי המטבח בעיצוב המותג</b><br><br>
   עמדות הכנה, הזמנות ספקים וכל רשימה אחרת: מעלים את קובץ האקסל.<br>
+  כל קובץ אחר (אקסל, וורד, CSV, או קובץ עיצוב שקיבלת מ-Claude): "בחר קובץ" ואז עורכים, גוררים ומסדרים ב"סטודיו חופשי".<br>
   טופס סגירה: לוחצים על "טופס סגירה".<br>
   ספר מתכונים: לוחצים על "ספר מתכונים" והוא נקרא ישירות מהגיליון (או בוחרים קובץ CSV של הטאב recipes).<br><br>
   ליד כל גיליון אפשר לבחור אם להדפיס אותו, ובגיליונות רשימה גם אם להוסיף משבצות כתיבה.<br><br>

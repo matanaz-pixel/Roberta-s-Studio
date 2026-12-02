@@ -1,6 +1,6 @@
 /* Roberta's Studio — כל טפסי העבודה של רוברטה וינצ'י בעיצוב מותג B (שחור / לבן / אפור)
  * הקובץ נקרא בדפדפן בלבד, שום דבר לא עולה לשרת.
- * מודולים: עמדות הכנה (רשימות + מנות, כל העמדות, ימים), הזמנות ספקים, טופס סגירה (קבוע), ספר מתכונים (מהגיליון החי), טופס כללי.
+ * מודולים: עמדות הכנה (רשימות + מנות, כל העמדות, ימים), הזמנות ספקים, טופס סגירה (קבוע), ספר מתכונים (מהגיליון החי), סטודיו חופשי (studio.js: עורך גרירה לכל קובץ).
  * python/build_pdf.py מריץ את אותו קובץ ב-Chrome, כך שיש מקור אחד לכל החוקים.
  */
 (function () {
@@ -480,8 +480,8 @@
       const f = p.querySelector('.fit'); const cs = getComputedStyle(p);
       const aw = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const ah = p.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      const boxes = [...f.querySelectorAll('.card,.it2,.dc,.oc,.or,.rc,.ri,.rs')];
-      const isRp = p.classList.contains('rp');            // ספר מתכונים: לא מגדילים מעבר לגודל המקורי
+      const boxes = [...f.querySelectorAll('.card,.it2,.dc,.oc,.or,.rc,.ri,.rs,.gt')];
+      const isRp = p.classList.contains('rp') || p.classList.contains('nf');   // ספר מתכונים / עמוד סטודיו בלי "מילוי עמוד": לא מגדילים מעבר לגודל המקורי
       const fits = s => {
         f.style.width = (aw / s) + 'px'; f.style.transform = 'scale(' + s + ')';
         if (f.scrollHeight * s > ah) return false;
@@ -516,6 +516,10 @@
   }
 
   async function render() {
+    $('sbar').style.display = MODE === 'studio' ? 'flex' : 'none';
+    $('toStudio').style.display = MODE === 'excel' ? '' : 'none';
+    $('pages').classList.toggle('studio', MODE === 'studio');
+    if (MODE === 'studio') return window.Studio.render();
     if (MODE === 'closing') return finish([closingPage()]);
     if (MODE === 'recipes') {
       const on = [...document.querySelectorAll('#sheets .chip')].filter(ch => ch.querySelector('.inc').checked).map(ch => ch.dataset.cat);
@@ -624,8 +628,13 @@
     $('file').addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return;
       setMsg('קורא את הקובץ...');
-      try { if (/\.csv$/i.test(f.name)) await loadRecipes(await f.text(), `נטען: ${f.name}`); else await loadBuffer(await f.arrayBuffer(), f.name); }
-      catch (err) { console.error(err); setMsg('לא הצלחתי לקרוא את הקובץ. ודא שזה קובץ xlsx.'); }
+      try {
+        if (/\.json$/i.test(f.name)) await window.Studio.openJson(await f.text());
+        else if (/\.docx$/i.test(f.name)) await window.Studio.openDocx(await f.arrayBuffer(), f.name);
+        else if (/\.csv$/i.test(f.name)) { const t = await f.text(); if (/מצרכים/.test(t.slice(0, 600))) await loadRecipes(t, `נטען: ${f.name}`); else await window.Studio.openCsv(t, f.name); }
+        else await loadBuffer(await f.arrayBuffer(), f.name);
+      }
+      catch (err) { console.error(err); setMsg('לא הצלחתי לקרוא את הקובץ. הסוגים הנתמכים: xlsx, docx, csv וקובץ עיצוב json.'); }
       e.target.value = '';
     });
     $('closing').addEventListener('click', showClosing);
@@ -634,6 +643,7 @@
     $('print').addEventListener('click', () => window.print());
     // שורת פקודה / בדיקות: index.html?src=file.xlsx&sheets=all|שם&boxes=שם|שם&sub=טקסט  או  index.html?form=closing
     if (Q.get('form') === 'closing') { showClosing(); return; }
+    if (Q.get('form') === 'studio') { window.Studio.openUrl(Q.get('src') || ''); return; }   // ?form=studio[&src=doc.json|file.docx|file.csv]
     const src = Q.get('src');
     if (Q.get('form') === 'recipes') {                                   // index.html?form=recipes (חי)  או  ?form=recipes&src=recipes.csv
       if (src) fetch(src).then(r => r.text()).then(t => loadRecipes(t, src)).catch(e => { console.error(e); setMsg('טעינה נכשלה'); document.title = 'error'; });
@@ -642,5 +652,11 @@
     }
     if (src) fetch(src).then(r => r.arrayBuffer()).then(b => loadBuffer(b, src)).catch(e => { console.error(e); setMsg('טעינה נכשלה'); document.title = 'error'; });
   });
-  window.RobertaStudio = { loadBuffer, render, parseOrders: ws => parseOrders(makeSheet(ws)) };
+  // פנימיות שהסטודיו החופשי (studio.js) משתמש בהן
+  const selectedSheets = () => [...document.querySelectorAll('#sheets .chip')].filter(ch => ch.querySelector('.inc').checked && ch.dataset.i !== undefined)
+    .map(ch => { const bx = ch.querySelector('.box'); return { sh: SHEETS[+ch.dataset.i], boxes: !!(bx && bx.checked) }; });
+  window.RobertaStudio = {
+    loadBuffer, render, parseOrders: ws => parseOrders(makeSheet(ws)),
+    _i: { esc, norm, head, fitPages, finish, groups, cellsFrom, classify, TONE, parseCSV, selectedSheets, setMode: m => { MODE = m; }, mode: () => MODE }
+  };
 })();

@@ -4,3 +4,5 @@
 .input.xlsx
 *.csv
 .input.csv
+.input.json
+.input.docx
