@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roberta's Studio</title>
+<link rel="stylesheet" href="style.css">
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/exceljs.min.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<div id="bar">
+  <b>Roberta's Studio</b>
+  <label class="btn">בחר קובץ אקסל<input id="file" type="file" accept=".xlsx" hidden></label>
+  <button id="closing">טופס סגירה</button>
+  <button id="print" disabled>הדפס / שמור כ-PDF</button>
+  <label id="subwrap" style="display:none">כותרת משנה <input id="subtitle" type="text" placeholder="למשל: עמדות הכנה"></label>
+  <div id="sheets"></div>
+  <span id="msg"></span>
+</div>
+<div id="empty">
+  <b>כל טפסי המטבח בעיצוב המותג</b><br><br>
+  עמדות הכנה, הזמנות ספקים וכל רשימה אחרת: מעלים את קובץ האקסל.<br>
+  טופס סגירה: לוחצים על "טופס סגירה".<br><br>
+  ליד כל גיליון אפשר לבחור אם להדפיס אותו, ובגיליונות רשימה גם אם להוסיף משבצות כתיבה.<br><br>
+  בחלון ההדפסה: יעד "שמור כ-PDF", גודל A4, שוליים "ללא", ולסמן "גרפיקות רקע".
+</div>
+<div id="pages"></div>
+</body>
+</html>
