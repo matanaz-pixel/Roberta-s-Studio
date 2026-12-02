@@ -69,6 +69,9 @@ python3 python/build_pdf.py --recipes book.pdf --csv recipes.csv --cats "פס ק
 
 מאותה סיבה גם קבצי האקסל וה-PDF עצמם לא נכנסים לריפו. ההגדרה הזו נמצאת ב-`.gitignore`.
 
+## עדכון הכלי
+הדפדפן שומר את `app.js` ו-`style.css` בזיכרון עד 10 דקות. בכל שינוי בהם מעלים את המספר `?v=` ב-`index.html` (למשל `?v=4`), כדי שכולם יקבלו את הגרסה החדשה מיד.
+
 ## מבנה
 ```
 index.html, app.js, style.css   הכלי
