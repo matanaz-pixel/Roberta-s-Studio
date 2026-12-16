@@ -547,7 +547,7 @@
       if (/^xl\/(drawings|media)\//.test(n) || /^xl\/worksheets\/_rels\//.test(n)) { zip.remove(n); continue; }
       if (/^xl\/worksheets\/[^/]+\.xml$/.test(n)) {
         let x = await zip.file(n).async('string');
-        x = x.replace(/<(drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|tableParts|hyperlinks)\b[\s\S]*?(\/>|<\/\1>)/g, '');
+        x = x.replace(/<(drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|tableParts|hyperlinks)\b[^>]*\/>|<(drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|tableParts|hyperlinks)\b[^>]*>[\s\S]*?<\/\2>/g, '');   // גם אלמנט עם ילדים (tableParts של Google Sheets)
         zip.file(n, x);
       }
     }
