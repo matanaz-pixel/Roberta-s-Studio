@@ -203,3 +203,4 @@ body{-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:A,san
 #pages.noui .ui{display:none!important}
 #pages.noui .col.emp{min-height:0;outline:none}
 @media print{.ui,.pbar,.bh,.addi,.addb{display:none!important}#sdmeasure{display:none}.sd .col.emp{outline:none;min-height:0}}
+.sd .gt .gk span{white-space:nowrap}
