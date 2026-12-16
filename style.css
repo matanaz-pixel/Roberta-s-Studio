@@ -168,6 +168,8 @@ body{-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:A,san
 .sd .gt .gh span{display:inline-block;background:var(--soft);border-radius:99px;padding:.4mm 2.6mm;font:400 10pt V,A,sans-serif;min-width:6mm;text-align:center}
 .sd .gt .gc span{flex:1;min-width:0}
 .sd .gt.ctr .gk span{text-align:center}
+.sd .gt.vl .gk{border-right:1px solid #999}
+.sd .gt.vl .gs{border-right:0}
 .sd .gt .gs{grid-column:1/-1;background:var(--soft);border-bottom:1.5px solid #666;padding:.7mm 3mm;font-size:11pt}
 .sd .gt .gb i{flex:1;height:5.6mm;border:1.2px solid #666;border-radius:2.2mm}
 #sbar{flex-basis:100%;display:none;flex-wrap:wrap;gap:8px 14px;align-items:center;border-top:1px solid #555;padding-top:8px;font-size:13px}

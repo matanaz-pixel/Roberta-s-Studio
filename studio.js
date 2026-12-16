@@ -39,7 +39,7 @@
       rows = rows.map(r => { r = r.slice(); while (r.length < n) r.push(''); return r; });
       const secs = (Array.isArray(b.secs) ? b.secs : []).map(x => +x).filter(x => Number.isInteger(x) && x >= 0 && x < rows.length);
       const w = Array.isArray(b.w) && b.w.length === head.length ? b.w.map(x => Math.max(0.2, +x || 1)) : null;
-      return { t, ...base, head, rows, box: !!b.box, boxh: S(b.boxh), ...(secs.length ? { secs } : {}), ...(w ? { w } : {}), ...(b.ctr ? { ctr: true } : {}) };
+      return { t, ...base, head, rows, box: !!b.box, boxh: S(b.boxh), ...(secs.length ? { secs } : {}), ...(w ? { w } : {}), ...(b.ctr ? { ctr: true } : {}), ...(b.vl ? { vl: true } : {}) };
     }
     if (t === 'lines') return { t, ...base, n: Math.max(1, Math.min(40, +b.n || 4)), box: !!b.box };
     return { t, ...base, x: S(b.x) };
@@ -78,7 +78,7 @@
     }
     if (b.t === 'table') {
       const n = b.head.length, tot = n + (b.box ? 1 : 0);
-      let g = b.head.map((t, k) => `<div class="gh"><span${ce(ed, 'th', k, 'עמודה')}>${esc(t)}</span></div>`).join('');
+      let g = b.head.map((t, k) => `<div class="gh${k ? ' gk' : ''}"><span${ce(ed, 'th', k, 'עמודה')}>${esc(t)}</span></div>`).join('');
       if (b.box) g += `<div class="gh"><span${ce(ed, 'bh', null, 'כמות')}>${esc(b.boxh)}</span></div>`;
       const sec = new Set(b.secs || []);
       b.rows.forEach((r, ri) => {
@@ -87,7 +87,7 @@
         if (b.box) g += '<div class="gc gb"><i></i></div>';
       });
       const cols = b.w ? b.w.map(x => x + 'fr').concat(b.box ? ['1fr'] : []).join(' ') : '';
-      return `<div class="card">${hd('')}<div class="gt${b.box ? ' bq' : ''}${b.ctr ? ' ctr' : ''}" style="--n:${tot}${cols ? `;grid-template-columns:${cols.replace(/(\d+(?:\.\d+)?)fr/g, 'minmax(0,$1fr)')}` : ''}">${g}</div></div>`;
+      return `<div class="card">${hd('')}<div class="gt${b.box ? ' bq' : ''}${b.ctr ? ' ctr' : ''}${b.vl ? ' vl' : ''}" style="--n:${tot}${cols ? `;grid-template-columns:${cols.replace(/(\d+(?:\.\d+)?)fr/g, 'minmax(0,$1fr)')}` : ''}">${g}</div></div>`;
     }
     if (b.t === 'lines') {
       const ln = Array.from({ length: b.n }, () => `<div class="lr"><div class="ln"></div>${b.box ? '<i class="cb"></i>' : ''}</div>`).join('');
